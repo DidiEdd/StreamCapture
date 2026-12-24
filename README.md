@@ -27,9 +27,8 @@ Open your root manager and flash the module zip (release binary includes require
 # Quick start / Usage:
 1.  Ensure ffmpeg is installed via Termux.
 2.  Open the WebUI in your root manager.
-3.  "Start capture" for your video stream BEFORE initiating the call.
-4.   Some apps only support recording from the very first frame.
-5.  "Stop" when you are done recording.
+3.  Some apps only support recording from the very first frame. "Start capture" for your video stream BEFORE initiating the call.
+4.  "Stop" when you are done recording.
 
 
 # Configuration:
