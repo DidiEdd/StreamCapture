@@ -1,6 +1,6 @@
 #!/system/bin/sh
 MOD_VER="$(awk -F= '/^version=/{print $2; exit}' "$MODPATH/module.prop" 2>/dev/null)"
-[ -z "$MOD_VER" ] && MOD_VER="v1.9.47"
+[ -z "$MOD_VER" ] && MOD_VER="v1.9.48"
 ui_print "****************************************"
 ui_print "  StreamCapture ${MOD_VER}"
 ui_print "****************************************"

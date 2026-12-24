@@ -1,6 +1,6 @@
 id=stream_capture
 name=StreamCapture
-version=v1.9.47
-versionCode=237
-author=DidiEdd
-description=Capture original video call streams to lossless compressed MKV/HEVC MP4/WebM via WebUI (requires Termux + ffmpeg).
+version=v1.9.48
+versionCode=238
+author=Anonymous
+description=Live-compress video call streams to lossless MKV/HEVC MP4/WebM via WebUI (requires Termux + ffmpeg).
