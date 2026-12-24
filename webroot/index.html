@@ -1,1 +1,1386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>StreamCapture</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #151a23;
+      --surface-2: #1c222e;
+      --border: #262e3d;
+      --accent: #4f8cff;
+      --danger: #e5484d;
+      --ok: #30a46c;
+      --warn: #f5a623;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --text: #eef1f6;
+      --muted: #8b949e;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg);
+    }
+    body {
+      margin: 0; padding: 0; width: 100%; min-height: 100%;
+      overflow-x: clip; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      user-select: none; touch-action: manipulation;
+    }
+    .app-bar {
+      position: sticky; top: 0; z-index: 20;
+      background: #0b0e14; border-bottom: 1px solid var(--border);
+      padding: 10px 12px; display: flex; align-items: center;
+      justify-content: space-between; gap: 6px;
+    }
+    .title-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+    .app-title { font-size: 0.96rem; font-weight: 700; margin: 0; white-space: nowrap; }
+    .ver {
+      font-family: monospace; font-size: 0.64rem; padding: 2px 5px; border-radius: 6px; flex-shrink: 0;
+      background: rgba(79,140,255,0.14); color: var(--accent); border: 1px solid rgba(79,140,255,0.3);
+    }
+    .chips { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .chip {
+      font-size: 0.62rem; font-weight: 600; padding: 3px 7px; border-radius: 999px; white-space: nowrap;
+      background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    }
+    .chip.ok { background: rgba(48,164,108,0.16); color: var(--ok); border-color: rgba(48,164,108,0.35); }
+    .chip.warn { background: rgba(245,166,35,0.14); color: var(--warn); border-color: rgba(245,166,35,0.35); }
+    .icon-btn {
+      width: 28px; height: 28px; border-radius: 8px; padding: 0;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-size: 0.9rem;
+    }
 
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px 14px 4px; }
+    .tab {
+      padding: 9px 6px; border-radius: 10px; background: var(--surface);
+      border: 1px solid var(--border); color: var(--muted);
+      font-size: 0.82rem; font-weight: 600; text-align: center; cursor: pointer;
+      transition: transform 0.05s ease-out, opacity 0.05s ease-out;
+    }
+    .tab:active, .tab.is-pressed { transform: scale(0.95); opacity: 0.82; }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    main { padding: 10px 14px 24px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; margin-bottom: 12px;
+    }
+    .banner {
+      background: rgba(245,166,35,0.1); border: 1px solid rgba(245,166,35,0.35);
+      color: #fcd34d; border-radius: 12px; padding: 12px; font-size: 0.8rem;
+      margin-bottom: 12px; display: none;
+    }
+    .banner code {
+      display: block; margin-top: 6px; padding: 7px 9px; background: #090b0f;
+      border-radius: 8px; color: #fff; font-family: monospace; user-select: text;
+    }
+    .row-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .lbl { font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    select, input[type="text"] {
+      width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0d1017; color: var(--text); font-size: 0.9rem; margin-bottom: 10px; outline: none;
+    }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat { background: #0d1017; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+    .stat-k { font-size: 0.64rem; color: var(--muted); text-transform: uppercase; }
+    .stat-v { font-family: monospace; font-size: 0.82rem; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .btn-row { display: flex; gap: 10px; }
+    button {
+      border: none; border-radius: 10px; font-weight: 600; cursor: pointer; color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: transform 0.05s ease-out, opacity 0.05s ease-out;
+    }
+    button:active, button.is-pressed { transform: scale(0.94); opacity: 0.8; }
+    button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; filter: grayscale(0.4); }
+    .btn-main { flex: 1; padding: 13px 10px; font-size: 0.92rem; }
+    .btn-start { background: var(--accent); }
+    .btn-stop { background: var(--danger); }
+    .btn-pill {
+      padding: 6px 10px; font-size: 0.74rem; border-radius: 8px;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    }
+    @keyframes recGoldPulse {
+      0%, 60%, 100% {
+        border-color: var(--line);
+        box-shadow: none;
+        color: var(--text);
+      }
+      30% {
+        border-color: #f5b942;
+        box-shadow: 0 0 10px rgba(245, 185, 66, 0.7), inset 0 0 6px rgba(245, 185, 66, 0.2);
+        color: #ffd570;
+      }
+    }
+    .btn-pill.btn-rec-gold {
+      animation: recGoldPulse 5s ease-in-out infinite;
+    }
+    body:not(.on-files) .btn-pill.btn-rec-gold,
+    body.is-hidden .btn-pill.btn-rec-gold,
+    body.is-encoding .btn-pill.btn-rec-gold {
+      animation-play-state: paused;
+    }
+    .btn-pill.done {
+      background: rgba(48,164,108,0.18); color: #6ee7b7; border-color: rgba(48,164,108,0.5);
+      opacity: 1 !important; filter: none !important; cursor: default;
+    }
+    .btn-pill.encoding {
+      --pct: 0%;
+      color: #eef4ff;
+      border: 2px solid transparent;
+      background:
+        linear-gradient(#121824, #121824) padding-box,
+        conic-gradient(var(--accent) var(--pct), rgba(79,140,255,0.22) 0) border-box;
+      opacity: 1 !important;
+      filter: none !important;
+      pointer-events: none;
+      font-variant-numeric: tabular-nums;
+      min-width: 78px;
+    }
+    .btn-pill.del { color: #fca5a5; border-color: rgba(229,72,77,0.35); }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block;
+    }
+
+    .status-box {
+      margin-top: 10px; background: #090b0f; border: 1px solid #1e2430; border-radius: 10px;
+      padding: 10px; font-family: monospace; font-size: 0.72rem; color: #c9d1d9;
+      white-space: pre-wrap; word-break: break-word; transition: border-color 0.2s;
+    }
+    .status-box.busy { border-color: var(--accent); }
+    .status-box.ok { border-color: var(--ok); }
+    .status-box.err { border-color: var(--danger); }
+
+    .feed-toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; margin-bottom: 12px; border-radius: 10px;
+      background: #0d1017; border: 1px solid var(--border); cursor: pointer;
+    }
+    .feed-toggle-lbl { font-size: 0.84rem; font-weight: 700; transition: color 0.18s; }
+    .feed-toggle-lbl.direct { color: var(--warn); }
+    .feed-toggle-lbl.processed { color: var(--cyan); }
+    .feed-toggle-lbl.off { color: var(--muted); }
+    .switch.is-bool .slider { background: #363e4d; }
+    .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; inset: 0; border-radius: 999px; background: var(--cyan); transition: background 0.18s; }
+    .slider::before {
+      content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
+      border-radius: 50%; background: #0b0e14; transition: transform 0.18s;
+    }
+    .switch input:checked + .slider { background: var(--warn); }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
+
+    /* Session Bubbles */
+    .bubble {
+      background: var(--surface); border: 1.5px solid rgba(79,140,255,0.45);
+      border-radius: 14px; padding: 12px; margin-bottom: 12px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .bubble.unseen {
+      border-color: var(--warn);
+      background: linear-gradient(180deg, rgba(245,166,35,0.08), var(--surface) 45%);
+    }
+    .bubble.seen { border-color: rgba(79,140,255,0.45); }
+    .bubble.broken {
+      border-color: var(--danger);
+      background: linear-gradient(180deg, rgba(229,72,77,0.09), var(--surface) 45%);
+    }
+    .bubble-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding-bottom: 9px; margin-bottom: 9px;
+      border-bottom: 1px solid var(--border);
+    }
+    .bubble-title { font-size: 0.88rem; font-weight: 700; color: var(--text); }
+    .bubble-sub { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+    .feed-row {
+      background: #0d1017; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; margin-bottom: 8px;
+    }
+    .feed-row:last-child { margin-bottom: 0; }
+    .feed-top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 8px;
+    }
+    .role-tag {
+      font-size: 0.76rem; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .role-direct { background: rgba(245,166,35,0.15); color: var(--warn); border: 1px solid rgba(245,166,35,0.35); }
+    .role-processed { background: rgba(56,189,248,0.14); color: var(--cyan); border: 1px solid rgba(56,189,248,0.35); }
+    .role-partner { background: rgba(52,211,153,0.14); color: var(--emerald); border: 1px solid rgba(52,211,153,0.35); }
+    .role-unlabeled { background: rgba(139,148,158,0.14); color: var(--text); border: 1px solid rgba(139,148,158,0.35); }
+    .role-ui { background: rgba(139,148,158,0.10); color: var(--muted); border: 1px solid var(--border); }
+    .role-combined { background: rgba(79,140,255,0.14); color: var(--accent); border: 1px solid rgba(79,140,255,0.35); }
+    .feed-meta { font-family: monospace; font-size: 0.74rem; color: var(--muted); }
+    .feed-meta.missing { color: #fca5a5; font-weight: 700; }
+    .feed-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* Sweeping Grey Skeleton Shimmer */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skel-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; margin-bottom: 12px;
+    }
+    .skel-line {
+      height: 14px; border-radius: 6px; margin-bottom: 10px;
+      background: linear-gradient(90deg, #1b212d 25%, #2a3345 50%, #1b212d 75%);
+      background-size: 200% 100%; animation: shimmer 1.2s infinite linear;
+    }
+    .skel-line.w60 { width: 60%; }
+    .skel-line.w90 { width: 90%; height: 36px; }
+    .skel-line.w80 { width: 80%; height: 36px; margin-bottom: 0; }
+
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #1f2937; color: #fff; border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: opacity 0.18s, transform 0.18s;
+      z-index: 50; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    }
+    .modal h3 { margin: 0 0 12px; font-size: 1rem; }
+    .modal-actions { display: flex; gap: 8px; margin-top: 8px; }
+
+    .log-full {
+      background: #090b0f; border: 1px solid #1e2430; border-radius: 12px; padding: 10px;
+      font-family: monospace; font-size: 0.72rem; color: #c9d1d9;
+      white-space: pre-wrap; word-break: break-word;
+      height: calc(100vh - 200px); overflow-y: auto; user-select: text;
+    }
+  </style>
+</head>
+<body>
+  <header class="app-bar">
+    <div class="title-wrap">
+      <h1 class="app-title">StreamCapture</h1>
+      <span id="verBadge" class="ver">v1.9.47</span>
+    </div>
+    <div class="chips">
+      <span id="ffmpegBadge" class="chip">FF: ?</span>
+      <span id="badge" class="chip">IDLE</span>
+      <button class="icon-btn" onclick="openSettings()" title="Settings">&#9881;</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <div class="tab active" onclick="switchTab('capture', this)">Capture</div>
+    <div class="tab" onclick="switchTab('files', this)">Sessions</div>
+    <div class="tab" onclick="switchTab('logs', this)">Logs</div>
+  </nav>
+
+  <main>
+    <section id="view-capture" class="view active">
+      <div id="termuxBanner" class="banner">
+        <strong>Termux + FFmpeg required for live MKV, HEVC MP4 &amp; WebM</strong><br />
+        Install Termux and run:
+        <code>pkg update && pkg install ffmpeg -y</code>
+      </div>
+
+      <div class="card">
+        <div class="row-head">
+          <span class="lbl">Target Calling App</span>
+          <button id="btnDetect" class="btn-pill" onclick="detectApps(this)">Detect Running</button>
+        </div>
+        <select id="preset" onchange="onPresetChange();">
+          <option value="com.facebook.orca">Messenger (com.facebook.orca)</option>
+          <option value="com.instagram.android">Instagram (com.instagram.android)</option>
+          <option value="com.whatsapp">WhatsApp (com.whatsapp)</option>
+          <option value="jp.naver.line.android">LINE (jp.naver.line.android)</option>
+          <option value="com.discord">Discord (com.discord)</option>
+          <option value="org.telegram.messenger">Telegram (org.telegram.messenger)</option>
+          <option value="com.google.android.apps.tachyon">Google Meet (com.google.android.apps.tachyon)</option>
+          <option value="us.zoom.videomeet">Zoom (us.zoom.videomeet)</option>
+          <option value="__tiktok__">TikTok</option>
+          <option value="__custom__">Custom package…</option>
+        </select>
+        <input id="pkg" type="text" value="com.facebook.orca" placeholder="com.example.app" style="display:none;margin-top:6px;" onchange="saveUiSettings()" />
+
+        <div class="row-head"><span class="lbl">Capture Mode</span></div>
+        <select id="mode" onchange="saveUiSettings(); updateFeedPrefLabel();">
+          <option value="webrtc_pkt" selected>Direct WebRTC (Tiny Bitstream)</option>
+          <option value="egl">Live Lossless MKV (EGL)</option>
+          <option value="anw">ANativeWindow Raw Frames</option>
+          <option value="mediacodec">MediaCodec Bitstream (NDK)</option>
+        </select>
+
+        <label class="feed-toggle-row" for="feedPrefToggle">
+          <span id="feedPrefText" class="feed-toggle-lbl direct">Use Direct Camera Feed (EGL)</span>
+          <span class="switch">
+            <input id="feedPrefToggle" type="checkbox" checked onchange="onFeedPrefChange()" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="feed-toggle-row" for="diagToggle" style="margin-top:6px;">
+          <span id="diagText" class="feed-toggle-lbl off">Full Diagnostics (Backtrace + Symbols + Heartbeat)</span>
+          <span class="switch is-bool">
+            <input id="diagToggle" type="checkbox" onchange="onDiagChange()" />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <div class="stats">
+          <div class="stat"><div class="stat-k">Elapsed</div><div id="statTimer" class="stat-v">00:00</div></div>
+          <div class="stat"><div class="stat-k">Session Size</div><div id="statSize" class="stat-v">0K</div></div>
+          <div class="stat"><div class="stat-k">Folder</div><div id="statSess" class="stat-v">—</div></div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnStart" class="btn-main btn-start" onclick="startCap(this)">Start Capture</button>
+          <button id="btnSnap" class="btn-main" style="background:var(--surface-2);border:1px solid var(--border);flex:0.9;" onclick="takeSnap(this)">Screenshot</button>
+          <button id="btnStop" class="btn-main btn-stop" onclick="stopCap(this)" disabled>Stop</button>
+        </div>
+        <div id="statusLog" class="status-box">Ready. Tap Start Capture during a video call.</div>
+      </div>
+    </section>
+
+    <section id="view-files" class="view">
+      <div class="row-head" style="margin-bottom:10px;">
+        <span class="lbl">Captured Sessions</span>
+        <button id="btnRefreshFiles" class="btn-pill" onclick="manualRefresh(this)">Refresh</button>
+      </div>
+      <div id="filesList"></div>
+    </section>
+
+    <section id="view-logs" class="view">
+      <div class="row-head" style="margin-bottom:8px;">
+        <span class="lbl">Verbose Log</span>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-pill" onclick="copyLogs()">Copy</button>
+          <button class="btn-pill" onclick="refreshLogs(this)">Refresh</button>
+          <button class="btn-pill del" onclick="clearLogs(this)">Clear</button>
+        </div>
+      </div>
+      <div id="fullLog" class="log-full">Waiting for logs...</div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Combine Dual Feed Modal -->
+  <div id="combineModal" class="modal-backdrop" onclick="if (event.target === this) closeCombine()">
+    <div class="modal">
+      <h3>Combine Dual Feed</h3>
+      <div class="row-head"><span class="lbl">Layout</span></div>
+      <select id="cmbLayout" onchange="updateCombineLabels()">
+        <option value="hstack">Side by Side (Left + Right)</option>
+        <option value="vstack">Top &amp; Bottom</option>
+      </select>
+      <div class="row-head">
+        <span id="lblFeed1" class="lbl">Left Feed</span>
+        <button class="btn-pill" onclick="swapFeeds()">Swap</button>
+      </div>
+      <select id="cmbFile1"></select>
+      <div class="row-head"><span id="lblFeed2" class="lbl">Right Feed</span></div>
+      <select id="cmbFile2"></select>
+      <div class="row-head"><span class="lbl">Output Format</span></div>
+      <select id="cmbFmt">
+        <option value="mp4">MP4 (HEVC / H.265 - Default)</option>
+        <option value="webm">WebM (VP9)</option>
+        <option value="mkv">MKV (Lossless FFV1)</option>
+      </select>
+      <div class="modal-actions">
+        <button class="btn-main" style="background:var(--surface-2);border:1px solid var(--border);" onclick="closeCombine()">Cancel</button>
+        <button id="btnCombineRun" class="btn-main btn-start" onclick="runCombine(this)">Render</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop" onclick="if (event.target === this) closeSettings()">
+    <div class="modal">
+      <h3>Settings</h3>
+      <div class="row-head"><span class="lbl">Session Timestamp Display</span></div>
+      <select id="dateModeSel" onchange="onDateModeChange()">
+        <option value="relative">Relative (e.g. 14 seconds ago)</option>
+        <option value="static">Static Date (from capture folder)</option>
+      </select>
+
+      <div class="row-head"><span class="lbl">Screenshot Format</span></div>
+      <select id="snapFmtSel" onchange="onSnapFmtChange()">
+        <option value="webp">Lossless WebP (Recommended - Zero-Loss)</option>
+        <option value="avif">AVIF (Tiny AV1 Frame)</option>
+        <option value="jpg">JPEG (High Quality)</option>
+        <option value="png">PNG (Lossless)</option>
+      </select>
+
+      <div class="row-head"><span class="lbl">Disk Guard (Min Free Space)</span><span id="diskGuardLbl" class="lbl" style="color:var(--accent);font-weight:600;">200 MB</span></div>
+      <input type="range" id="diskGuardSlider" min="0" max="5" step="1" value="2" style="width:100%;accent-color:var(--accent);margin:2px 0;" oninput="onDiskGuardInput()" onchange="onDiskGuardChange()">
+      <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:var(--muted);padding:0 2px;margin-bottom:6px;">
+        <span>Off</span><span>100M</span><span>200M</span><span>500M</span><span>1G</span><span>1.5G</span>
+      </div>
+
+      <label class="feed-toggle-row" for="autoCapToggle" style="margin-top:4px;">
+        <span id="autoCapLbl" class="feed-toggle-lbl processed" style="color:var(--text);">Auto-Capture on Call (Ringing/Connect)</span>
+        <span class="switch">
+          <input id="autoCapToggle" type="checkbox" onchange="onAutoCapChange()" />
+          <span class="slider"></span>
+        </span>
+      </label>
+
+      <div class="modal-actions">
+        <button class="btn-main btn-start" onclick="closeSettings()">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SH = '/data/adb/modules/stream_capture/bin/capture.sh';
+    let toastTimer = null;
+    let activeTab = 'capture';
+    let refreshing = false;
+    let isCapturing = false;
+    let isStopping = false;
+    let isWaiting = false;
+    let localElapsed = 0;
+    let filesLoadedOnce = false;
+    let sessionsCache = [];
+    let activeCombineSess = '';
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    function setStatus(msg, state) {
+      const box = document.getElementById('statusLog');
+      box.textContent = msg;
+      box.className = 'status-box' + (state ? ' ' + state : '');
+    }
+
+    function haptic(pattern) {
+      try {
+        if (navigator.vibrate) navigator.vibrate(pattern);
+      } catch (e) {}
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('button, .tab, .role-tag, .feed-toggle-row');
+      if (!el || el.disabled) return;
+      el.classList.add('is-pressed');
+      haptic(12);
+    }, { passive: true });
+    document.addEventListener('pointerup', () => {
+      document.querySelectorAll('.is-pressed').forEach(el => el.classList.remove('is-pressed'));
+    }, { passive: true });
+    document.addEventListener('pointercancel', () => {
+      document.querySelectorAll('.is-pressed').forEach(el => el.classList.remove('is-pressed'));
+    }, { passive: true });
+
+    async function withBusy(btn, busyText, fn) {
+      const orig = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.dataset.busy = '1';
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner"></span> ${busyText}`;
+        // Yield 1 macrotask tick so WebView paints spinner immediately before blocking on ksu.exec
+        await new Promise(r => setTimeout(r, 0));
+      }
+      let ok = true;
+      try {
+        const out = await fn();
+        if (typeof out === 'string' && out.startsWith('ERR')) ok = false;
+        if (ok) haptic([10, 35, 14]);
+        return out;
+      } catch (e) {
+        ok = false;
+        throw e;
+      } finally {
+        if (btn && btn.isConnected) {
+          delete btn.dataset.busy;
+          btn.disabled = false;
+          btn.innerHTML = orig;
+          if (btn.id === 'btnStart' || btn.id === 'btnStop') syncStartBtn();
+        }
+      }
+    }
+
+    function execRoot(cmd, timeoutMs = 90000) {
+      return new Promise((resolve) => {
+        if (typeof ksu === 'undefined') {
+          resolve({ errno: 1, stdout: '', stderr: 'ksu bridge not found' });
+          return;
+        }
+        const cb = 'cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        let done = false;
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          delete window[cb];
+          resolve({ errno: 124, stdout: '', stderr: 'ERR: Command timed out' });
+        }, timeoutMs);
+        window[cb] = (errno, stdout, stderr) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          delete window[cb];
+          resolve({ errno, stdout: stdout || '', stderr: stderr || '' });
+        };
+        ksu.exec(cmd, '{}', cb);
+      });
+    }
+
+    function switchTab(name, el) {
+      activeTab = name;
+      try { localStorage.setItem('sg_active_tab', name); } catch (e) {}
+      document.body.classList.toggle('on-files', name === 'files');
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      if (el) el.classList.add('active');
+      const viewEl = document.getElementById('view-' + name);
+      if (viewEl) viewEl.classList.add('active');
+      if (name === 'files' && !filesLoadedOnce) {
+        refreshFiles();
+      } else if (name === 'logs') {
+        refreshLogs();
+      }
+    }
+
+    function renderSkeletons() {
+      const listEl = document.getElementById('filesList');
+      listEl.innerHTML = [1, 2].map(() => `
+        <div class="skel-card">
+          <div class="skel-line w60"></div>
+          <div class="skel-line w90"></div>
+          <div class="skel-line w80"></div>
+        </div>`).join('');
+    }
+
+    function fmtTime(sec) {
+      const s = Math.max(0, parseInt(sec || '0', 10));
+      const m = String(Math.floor(s / 60)).padStart(2, '0');
+      const r = String(s % 60).padStart(2, '0');
+      return `${m}:${r}`;
+    }
+
+    function fmtRelative(sessEp, nowEp) {
+      const diff = Math.max(0, (nowEp || Math.floor(Date.now() / 1000)) - sessEp);
+      if (diff < 60) return `${diff} second${diff === 1 ? '' : 's'} ago`;
+      const mins = Math.floor(diff / 60);
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      const remM = mins % 60;
+      if (hrs < 24) return remM ? `${hrs} hour${hrs === 1 ? '' : 's'} ${remM}m ago` : `${hrs} hour${hrs === 1 ? '' : 's'} ago`;
+      const days = Math.floor(hrs / 24);
+      return `${days} day${days === 1 ? '' : 's'} ago`;
+    }
+
+    const ROLE_ORDER = ['unlabeled', 'partner', 'direct', 'processed', 'ui'];
+    function isAudioFile(fname) {
+      return /\.(ogg|opus|pcm|wav|m4a)$/i.test(String(fname || ''));
+    }
+    function recommendedFmt(fname) {
+      const fn = String(fname || '').toLowerCase();
+      if (/\.(h264|h265|hevc)$|_(h264|hevc)_/.test(fn)) return 'mp4';
+      if (/\.(ivf|ogg|opus)$|_(av1|vp8|vp9)_/.test(fn)) return 'webm';
+      return null;
+    }
+
+    function roleMeta(role, res, fname) {
+      if (role === 'direct') return { label: 'Your Direct Feed', cls: 'role-direct' };
+      if (role === 'processed') return { label: 'Your Processed Feed', cls: 'role-processed' };
+      if (role === 'partner') return { label: "Partner's Feed", cls: 'role-partner' };
+      if (role === 'ui') return { label: 'Screen / UI', cls: 'role-ui' };
+      const rl = String(res || '').toLowerCase();
+      const fn = String(fname || '');
+      if (rl === 'l' || fn.includes('audio_l_partner')) return { label: 'Partner Audio (L)', cls: 'role-partner' };
+      if (rl === 'r' || fn.includes('audio_r_mic')) return { label: 'Mic Audio (R)', cls: 'role-direct' };
+      return { label: (res || 'Stream') + ' (Tap to tag)', cls: 'role-unlabeled' };
+    }
+    async function cycleRole(dname, fname, curRole) {
+      markSeen(dname);
+      const next = ROLE_ORDER[(ROLE_ORDER.indexOf(curRole) + 1) % ROLE_ORDER.length];
+      const sess = sessionsCache.find(s => s.dname === dname);
+      if (sess) {
+        const f = sess.sources.find(x => x.fname === fname);
+        if (f) f.role = next;
+        renderSessions();
+      }
+      execRoot(`sh ${SH} tag "${dname}" "${fname}" "${next}"`);
+    }
+
+    
+    function saveUiSettings() {
+      try {
+        localStorage.setItem('sg_ui_preset', document.getElementById('preset').value || '');
+        localStorage.setItem('sg_ui_pkg', document.getElementById('pkg').value || '');
+        localStorage.setItem('sg_ui_mode', document.getElementById('mode').value || 'webrtc_pkt');
+      } catch (e) {}
+    }
+    function suggestedModeForApp(val) {
+      if (val === '__tiktok__' || val === 'com.zhiliaoapp.musically' || val === 'com.ss.android.ugc.trill' || val === 'com.whatsapp') {
+        return 'mediacodec';
+      }
+      return 'webrtc_pkt';
+    }
+    async function onPresetChange() {
+      const sel = document.getElementById('preset');
+      const pkg = document.getElementById('pkg');
+      const modeEl = document.getElementById('mode');
+      if (sel.value === '__custom__') {
+        pkg.style.display = 'block';
+        pkg.focus();
+      } else if (sel.value === '__tiktok__') {
+        pkg.style.display = 'none';
+        if (modeEl) modeEl.value = suggestedModeForApp('__tiktok__');
+        updateFeedPrefLabel();
+        try {
+          const r = await execRoot(`sh ${SH} resolve_tiktok`, 8000);
+          const resolved = (r.stdout || '').trim().split('\n')[0];
+          if (resolved) pkg.value = resolved;
+          else pkg.value = 'com.zhiliaoapp.musically';
+        } catch (e) {
+          pkg.value = 'com.zhiliaoapp.musically';
+        }
+      } else {
+        pkg.value = sel.value;
+        pkg.style.display = 'none';
+        if (modeEl) modeEl.value = suggestedModeForApp(sel.value);
+        updateFeedPrefLabel();
+      }
+      saveUiSettings();
+    }
+    function loadUiSettings() {
+      try {
+        const p = localStorage.getItem('sg_ui_preset');
+        const k = localStorage.getItem('sg_ui_pkg');
+        const m = localStorage.getItem('sg_ui_mode');
+        const sel = document.getElementById('preset');
+        const pkg = document.getElementById('pkg');
+        if (p) sel.value = p;
+        if (k) pkg.value = k;
+        if (sel.value === '__custom__') {
+          pkg.style.display = 'block';
+        } else {
+          pkg.style.display = 'none';
+        }
+        document.getElementById('mode').value = m || 'webrtc_pkt';
+      } catch (e) {}
+    }
+    window.addEventListener('DOMContentLoaded', loadUiSettings);
+
+    function getSeenMap() {
+      try { return JSON.parse(localStorage.getItem('sg_seen_sessions') || '{}'); } catch (e) { return {}; }
+    }
+    function markSeen(dname) {
+      try {
+        const m = getSeenMap();
+        if (!m[dname]) {
+          m[dname] = 1;
+          localStorage.setItem('sg_seen_sessions', JSON.stringify(m));
+          const card = document.querySelector(`.bubble[data-sess="${CSS.escape(dname)}"]`);
+          if (card && card.classList.contains('unseen')) {
+            card.classList.remove('unseen');
+            card.classList.add('seen');
+          }
+        }
+      } catch (e) {}
+    }
+
+    function openSettings() {
+      document.getElementById('dateModeSel').value = localStorage.getItem('sg_date_mode') || 'relative';
+      document.getElementById('snapFmtSel').value = localStorage.getItem('sg_snap_fmt') || 'webp';
+      {
+        const sv = localStorage.getItem('sg_disk_guard') || '200';
+        const si = DG_STEPS.indexOf(sv);
+        document.getElementById('diskGuardSlider').value = String(si === -1 ? 2 : si);
+        document.getElementById('diskGuardLbl').textContent = DG_LABELS[si === -1 ? 2 : si];
+      }
+      document.getElementById('autoCapToggle').checked = (localStorage.getItem('sg_auto_cap') === 'on');
+      document.getElementById('settingsModal').classList.add('open');
+    }
+    function onSnapFmtChange() {
+      const fmt = document.getElementById('snapFmtSel').value;
+      try { localStorage.setItem('sg_snap_fmt', fmt); } catch (e) {}
+      execRoot(`sh ${SH} setsnap "${fmt}"`);
+    }
+    const DG_STEPS = ['0', '100', '200', '500', '1024', '1536'];
+    const DG_LABELS = ['Disabled', '100 MB', '200 MB', '500 MB', '1 GB', '1.5 GB'];
+    function onDiskGuardInput() {
+      const idx = parseInt(document.getElementById('diskGuardSlider').value, 10) || 0;
+      document.getElementById('diskGuardLbl').textContent = DG_LABELS[idx] || '200 MB';
+    }
+    function onDiskGuardChange() {
+      const idx = parseInt(document.getElementById('diskGuardSlider').value, 10) || 0;
+      const val = DG_STEPS[idx] || '200';
+      document.getElementById('diskGuardLbl').textContent = DG_LABELS[idx] || '200 MB';
+      try { localStorage.setItem('sg_disk_guard', val); } catch (e) {}
+      execRoot(`sh ${SH} setdiskguard "${val}"`);
+    }
+    async function onAutoCapChange() {
+      const on = document.getElementById('autoCapToggle').checked;
+      try { localStorage.setItem('sg_auto_cap', on ? 'on' : 'off'); } catch (e) {}
+      const pkg = document.getElementById('pkg').value.trim() || 'com.facebook.orca';
+      const mode = document.getElementById('mode').value || 'webrtc_pkt';
+      const res = await execRoot(`sh ${SH} auto ${on ? 'on' : 'off'} "${pkg}" "${mode}"`);
+      showToast((res.stdout || res.stderr).trim());
+    }
+    function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+    function onDateModeChange() {
+      try { localStorage.setItem('sg_date_mode', document.getElementById('dateModeSel').value); } catch (e) {}
+      renderSessions();
+    }
+
+    function isDirectFeedPref() {
+      const el = document.getElementById('feedPrefToggle');
+      return el ? el.checked : true;
+    }
+    function updateFeedPrefLabel() {
+      const direct = isDirectFeedPref();
+      const mode = (document.getElementById('mode') || {}).value || 'webrtc_pkt';
+      const lbl = document.getElementById('feedPrefText');
+      if (lbl) {
+        if (mode === 'webrtc_pkt') {
+          lbl.textContent = direct ? 'Use Direct Mic PCM (Raw)' : 'Use Outbound Opus Packets';
+        } else {
+          lbl.textContent = direct ? 'Use Direct Camera Feed (EGL)' : 'Use Processed Feed (EGL)';
+        }
+        lbl.className = 'feed-toggle-lbl ' + (direct ? 'direct' : 'processed');
+      }
+    }
+    function onFeedPrefChange() {
+      const direct = isDirectFeedPref();
+      updateFeedPrefLabel();
+      try { localStorage.setItem('sg_feed_pref', direct ? 'direct' : 'processed'); } catch (e) {}
+    }
+    function isDiagPref() {
+      const el = document.getElementById('diagToggle');
+      return el ? el.checked : false;
+    }
+    async function onDiagChange() {
+      const on = isDiagPref();
+      const lbl = document.getElementById('diagText');
+      if (lbl) lbl.className = 'feed-toggle-lbl ' + (on ? 'direct' : 'off');
+      try { localStorage.setItem('sg_diag', on ? 'on' : 'off'); } catch (e) {}
+      const res = await execRoot(`sh ${SH} diag ${on ? 'on' : 'off'}`);
+      const msg = (res.stdout || res.stderr).trim();
+      if (msg) showToast(msg);
+    }
+    (function initDiagPrefLocal() {
+      try {
+        const el = document.getElementById('diagToggle');
+        const lbl = document.getElementById('diagText');
+        const saved = localStorage.getItem('sg_diag');
+        const on = (saved === 'on');
+        if (el) el.checked = on;
+        if (lbl) lbl.className = 'feed-toggle-lbl ' + (on ? 'direct' : 'off');
+      } catch (e) {}
+    })();
+
+    (function initFeedPref() {
+      try {
+        const saved = localStorage.getItem('sg_feed_pref');
+        const el = document.getElementById('feedPrefToggle');
+        if (el && saved) el.checked = (saved === 'direct');
+        onFeedPrefChange();
+      } catch (e) {}
+    })();
+
+    function syncStartBtn() {
+      const btnStart = document.getElementById('btnStart');
+      const btnStop = document.getElementById('btnStop');
+      if (btnStart && !btnStart.dataset.busy) {
+        if (isStopping) {
+          btnStart.textContent = 'Saving...';
+          btnStart.disabled = true;
+        } else if (isCapturing) {
+          btnStart.textContent = 'Capturing...';
+          btnStart.disabled = true;
+        } else if (isWaiting) {
+          btnStart.textContent = 'Waiting...';
+          btnStart.disabled = true;
+        } else {
+          btnStart.textContent = 'Start Capture';
+          btnStart.disabled = false;
+        }
+      }
+      if (btnStop && !btnStop.dataset.busy) {
+        btnStop.disabled = isStopping || (!isCapturing && !isWaiting);
+      }
+    }
+
+    async function detectApps(btn, opts) {
+      const auto = !!(opts && opts.auto);
+      await withBusy(btn, 'Scanning...', async () => {
+        const res = await execRoot(`sh ${SH} apps`);
+        const running = res.stdout.trim().split('\n').filter(Boolean);
+        const sel = document.getElementById('preset');
+        const isTikTokPkg = (p) => p === 'com.zhiliaoapp.musically' || p === 'com.ss.android.ugc.trill';
+        for (const opt of sel.options) {
+          if (!opt.value) continue;
+          const base = opt.textContent.replace(' [RUNNING]', '');
+          const hit = opt.value === '__tiktok__'
+            ? running.some(isTikTokPkg)
+            : running.includes(opt.value);
+          opt.textContent = hit ? base + ' [RUNNING]' : base;
+        }
+        if (auto) return;
+        if (running.length) {
+          const first = running[0];
+          sel.value = isTikTokPkg(first) ? '__tiktok__' : first;
+          document.getElementById('pkg').value = first;
+          const modeEl = document.getElementById('mode');
+          if (modeEl) modeEl.value = suggestedModeForApp(first);
+          updateFeedPrefLabel();
+          saveUiSettings();
+          setStatus('Detected running: ' + running.join(', '), 'ok');
+          showToast(`Found ${running.length} running app(s)`);
+        } else {
+          setStatus('No preset calling apps currently running.', '');
+          showToast('No preset apps running');
+        }
+      });
+    }
+
+    async function takeSnap(btn) {
+      await withBusy(btn, 'Snap...', async () => {
+        const fmt = localStorage.getItem('sg_snap_fmt') || 'webp';
+        const res = await execRoot(`sh ${SH} snap "${fmt}"`, 15000);
+        const out = (res.stdout || res.stderr).trim();
+        showToast(out);
+      });
+    }
+
+    async function startCap(btn) {
+      const pkg = document.getElementById('pkg').value.trim();
+      const mode = document.getElementById('mode').value;
+      if (!pkg) return;
+      if (isStopping) { showToast('Still saving previous session — wait until IDLE'); return; }
+      await withBusy(btn, 'Starting...', async () => {
+        setStatus(`Injecting ${mode} into ${pkg}...`, 'busy');
+        showToast('Starting capture...');
+        const feedMode = isDirectFeedPref() ? "direct" : "processed";
+        const diagMode = isDiagPref() ? "on" : "off";
+        const res = await execRoot(`sh ${SH} start "${pkg}" "${mode}" "${feedMode}" "${diagMode}"`);
+        const out = (res.stdout || res.stderr).trim();
+        setStatus(out, out.startsWith('ERR') ? 'err' : 'ok');
+        showToast(out.startsWith('ERR') ? 'Start failed' : 'Capture active');
+        await refreshStatus();
+      });
+    }
+
+    async function stopCap(btn) {
+      isStopping = true;
+      syncStartBtn();
+      await withBusy(btn, 'Saving...', async () => {
+        setStatus('Stopping & finalizing session...', 'busy');
+        showToast('Saving session — please wait...');
+        const res = await execRoot(`sh ${SH} stop`);
+        const out = (res.stdout || res.stderr).trim();
+        const isErr = out.startsWith('ERR');
+        setStatus(out || 'Done', isErr ? 'err' : 'ok');
+        showToast(isErr ? out : (out.startsWith('STOPPING') ? out : 'Session saved'));
+        filesLoadedOnce = false;
+        await refreshStatus();
+        if (activeTab === 'files') await refreshFiles();
+      });
+    }
+
+    const activeJobs = new Map(); // jobKey -> { sess, fname, fmt, pct, state }
+    let jobPollTimer = null;
+    window.__sgSeenErrs = new Set();
+
+    function jobKeyOf(dname, fname, fmt) {
+      return `${dname}__${fname}__${fmt}`.replace(/[^A-Za-z0-9._-]/g, '');
+    }
+
+    function applyJobToButton(btn, fmt, pct) {
+      if (!btn) return;
+      btn.classList.add('encoding');
+      if (pct < 0) {
+        btn.style.setProperty('--pct', '0%');
+        btn.textContent = `${fmt.toUpperCase()}...`;
+      } else {
+        btn.style.setProperty('--pct', `${pct}%`);
+        btn.textContent = `${fmt.toUpperCase()} ${pct}%`;
+      }
+      btn.disabled = true;
+    }
+
+    let jobPollInFlight = false;
+    function ensureJobPoller() {
+      if (jobPollTimer) return;
+      jobPollTimer = setTimeout(() => { jobPollTimer = null; pollJobs(); }, 1000);
+    }
+
+    async function pollJobs() {
+      if (jobPollInFlight) return;
+      jobPollInFlight = true;
+      let res;
+      try {
+        res = await execRoot(`sh ${SH} jobs`, 15000);
+      } finally {
+        jobPollInFlight = false;
+      }
+      const lines = (res.stdout || '').trim().split('\n').filter(Boolean);
+      let stillRunning = 0;
+      let anyFinished = false;
+
+      for (const line of lines) {
+        if (!line.startsWith('JOB|')) continue;
+        const p = line.split('|');
+        const key = p[1], sess = p[2], fname = p[3], fmt = p[4];
+        const pct = parseInt(p[5] || '0', 10);
+        const state = p[6] || 'RUNNING';
+        const msg = p[7] || '';
+
+        const btn = document.querySelector(`button[data-job="${CSS.escape(key)}"]`);
+        if (state === 'RUNNING') {
+          stillRunning++;
+          activeJobs.set(key, { sess, fname, fmt, pct, state });
+          applyJobToButton(btn, fmt, pct);
+        } else if (state === 'DONE') {
+          if (activeJobs.has(key)) {
+            activeJobs.delete(key);
+            anyFinished = true;
+            showToast(`${fmt.toUpperCase()} ready`);
+          }
+        } else if (state === 'ERR') {
+          const had = activeJobs.has(key);
+          activeJobs.delete(key);
+          if (had || !window.__sgSeenErrs.has(key)) {
+            window.__sgSeenErrs.add(key);
+            anyFinished = true;
+            setStatus(msg || 'ERR: Encode failed', 'err');
+            showToast(msg || `${fmt.toUpperCase()} failed`);
+          }
+        }
+      }
+
+      if (anyFinished) {
+        await refreshFiles(true);
+      }
+      document.body.classList.toggle('is-encoding', stillRunning > 0 || activeJobs.size > 0);
+      if (stillRunning > 0 || activeJobs.size > 0) {
+        ensureJobPoller();
+      }
+    }
+
+    async function remuxTo(btn, dname, fname, fmt) {
+      markSeen(dname);
+      const key = jobKeyOf(dname, fname, fmt);
+      window.__sgSeenErrs.delete(key);
+      btn.dataset.job = key;
+      activeJobs.set(key, { sess: dname, fname, fmt, pct: 2, state: 'RUNNING' });
+      document.body.classList.add('is-encoding');
+      applyJobToButton(btn, fmt, -1);
+
+      const res = await execRoot(`sh ${SH} remux_bg "${dname}/${fname}" "${fmt}"`, 15000);
+      const out = (res.stdout || res.stderr).trim();
+      if (out.startsWith('ERR')) {
+        activeJobs.delete(key);
+        btn.classList.remove('encoding');
+        btn.disabled = false;
+        btn.textContent = `To ${fmt === 'mp4' ? 'MP4' : 'WebM'}`;
+        setStatus(out, 'err');
+        showToast(out);
+      } else {
+        ensureJobPoller();
+        showToast(`${fmt.toUpperCase()} encoding in background`);
+      }
+    }
+
+    async function delFile(btn, dname, fname) {
+      markSeen(dname);
+      await withBusy(btn, 'Deleting...', async () => {
+        const res = await execRoot(`sh ${SH} delete "${dname}/${fname}"`);
+        const out = (res.stdout || res.stderr).trim();
+        showToast(out);
+        await refreshFiles(true);
+      });
+    }
+
+    async function manualRefresh(btn) {
+      await withBusy(btn, 'Loading...', async () => {
+        await refreshFiles(false);
+      });
+    }
+
+    function openCombine(sessName) {
+      markSeen(sessName);
+      const sess = sessionsCache.find(s => s.dname === sessName);
+      if (!sess) return;
+      const pool = sess.sources.filter(s => s.exists && !isAudioFile(s.fname));
+      if (pool.length < 2) {
+        showToast('Need 2 intact source streams');
+        return;
+      }
+      activeCombineSess = sessName;
+      const s1 = document.getElementById('cmbFile1');
+      const s2 = document.getElementById('cmbFile2');
+      const opts = pool.map(f => {
+        const rm = roleMeta(f.role, f.res, f.fname);
+        return `<option value="${f.fname.replace(/"/g, '&quot;')}">${rm.label} (${f.res || '?'} · ${f.size})</option>`;
+      }).join('');
+      s1.innerHTML = opts;
+      s2.innerHTML = opts;
+      const direct = isDirectFeedPref();
+      const targetRole = direct ? 'direct' : 'processed';
+      const idx = pool.findIndex(f => f.role === targetRole);
+      if (idx !== -1) {
+        s1.selectedIndex = idx;
+        s2.selectedIndex = idx === 0 ? 1 : 0;
+      } else {
+        s1.selectedIndex = 0;
+        s2.selectedIndex = 1;
+      }
+      updateCombineLabels();
+      document.getElementById('combineModal').classList.add('open');
+    }
+
+    function closeCombine() { document.getElementById('combineModal').classList.remove('open'); }
+    function updateCombineLabels() {
+      const layout = document.getElementById('cmbLayout').value;
+      document.getElementById('lblFeed1').textContent = layout === 'vstack' ? 'Top Feed' : 'Left Feed';
+      document.getElementById('lblFeed2').textContent = layout === 'vstack' ? 'Bottom Feed' : 'Right Feed';
+    }
+    function swapFeeds() {
+      const s1 = document.getElementById('cmbFile1');
+      const s2 = document.getElementById('cmbFile2');
+      const tmp = s1.value;
+      s1.value = s2.value;
+      s2.value = tmp;
+    }
+
+    async function runCombine(btn) {
+      const f1 = document.getElementById('cmbFile1').value;
+      const f2 = document.getElementById('cmbFile2').value;
+      const layout = document.getElementById('cmbLayout').value;
+      const fmt = document.getElementById('cmbFmt').value;
+      if (!activeCombineSess || !f1 || !f2) return;
+      if (f1 === f2) {
+        showToast('Pick two different streams');
+        return;
+      }
+      await withBusy(btn, 'Rendering...', async () => {
+        const res = await execRoot(`sh ${SH} combine "${activeCombineSess}" "${f1}" "${f2}" "${layout}" "${fmt}"`);
+        const out = (res.stdout || res.stderr).trim();
+        setStatus(out, out.startsWith('ERR') ? 'err' : 'ok');
+        showToast(out.startsWith('ERR') ? out : 'Combined video ready');
+        closeCombine();
+        await refreshFiles(true);
+      });
+    }
+
+    async function refreshStatus() {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const st = await execRoot(`sh ${SH} status_v2`, 15000);
+        const rawLines = (st.stdout || '').trim().split('\n').filter(Boolean);
+        let statusLine = rawLines[rawLines.length - 1] || '';
+        for (const l of rawLines) {
+          if (l.startsWith('NOTICE|')) {
+            const nMsg = l.slice(7).trim();
+            if (nMsg) showToast(nMsg);
+            continue;
+          }
+          if (l.startsWith('META|')) {
+            const mp = l.split('|');
+            const aon = (mp[1] === 'ON');
+            const don = (mp[2] === 'ON');
+            const acEl = document.getElementById('autoCapToggle');
+            if (acEl && acEl.checked !== aon) {
+              acEl.checked = aon;
+              try { localStorage.setItem('sg_auto_cap', aon ? 'on' : 'off'); } catch (e) {}
+            }
+            const dEl = document.getElementById('diagToggle');
+            const dLbl = document.getElementById('diagText');
+            if (dEl) {
+              dEl.checked = don;
+              if (dLbl) dLbl.className = 'feed-toggle-lbl ' + (don ? 'direct' : 'off');
+              try { localStorage.setItem('sg_diag', don ? 'on' : 'off'); } catch (e) {}
+            }
+          }
+        }
+        const parts = statusLine.split('|');
+        const state = parts[0] || 'IDLE';
+        const elapsed = parts[1] || '0';
+        const ffType = parts[2] || 'NONE';
+        const sessSize = parts[3] || '0K';
+        const sessName = parts[4] || '—';
+        const ver = parts[5] || '';
+        const logSnip = parts.slice(6).join('|').trim();
+
+        const badge = document.getElementById('badge');
+        const ffBadge = document.getElementById('ffmpegBadge');
+        if (state === 'WAITING') { badge.textContent = 'WAITING'; badge.className = 'chip warn'; /* WAITING=1 */ }
+        const banner = document.getElementById('termuxBanner');
+        if (ver) document.getElementById('verBadge').textContent = ver;
+        // auto_status & diag_status already synced from status_v2 META line above
+
+        if (ffType === 'TERMUX') {
+          ffBadge.textContent = 'TERMUX';
+          ffBadge.className = 'chip ok';
+          banner.style.display = 'none';
+        } else if (ffType === 'LOCAL') {
+          ffBadge.textContent = 'FF: OK';
+          ffBadge.className = 'chip ok';
+          banner.style.display = 'none';
+        } else {
+          ffBadge.textContent = 'NO FF';
+          ffBadge.className = 'chip warn';
+          banner.style.display = 'block';
+        }
+
+        localElapsed = parseInt(elapsed || '0', 10);
+        document.getElementById('statTimer').textContent = fmtTime(localElapsed);
+        document.getElementById('statSize').textContent = sessSize;
+        document.getElementById('statSess').textContent = sessName;
+
+        isStopping = (state === 'STOPPING');
+        isCapturing = (state === 'RUNNING');
+        isWaiting = (state === 'WAITING');
+        if (isStopping) {
+          badge.textContent = 'SAVING';
+          badge.className = 'chip warn';
+          setStatus(logSnip || 'Finalizing previous session...', 'busy');
+          setTimeout(() => { if (isStopping) refreshStatus(); }, 1000);
+        } else if (isCapturing) {
+          badge.textContent = 'LIVE';
+          badge.className = 'chip ok';
+          if (logSnip) setStatus(logSnip, 'ok');
+        } else if (isWaiting) {
+          badge.textContent = 'WAITING';
+          badge.className = 'chip warn';
+          if (logSnip) setStatus(logSnip, 'busy');
+        } else {
+          badge.textContent = 'IDLE';
+          badge.className = 'chip';
+        }
+        syncStartBtn();
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    let filesInFlight = false;
+    async function refreshFiles(silent) {
+      if (filesInFlight) return;
+      filesInFlight = true;
+      try {
+        if (!silent && !sessionsCache.length) {
+          renderSkeletons();
+          await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+        }
+        const ls = await execRoot(`sh ${SH} list`, 15000);
+      filesLoadedOnce = true;
+      const rows = ls.stdout.trim().split('\n').filter(Boolean);
+      const map = new Map();
+      const order = [];
+      for (const line of rows) {
+        const p = line.split('|');
+        if (p[0] === 'SESS') {
+          const obj = {
+            dname: p[1], app: p[2], sessEp: parseInt(p[3] || '0', 10),
+            staticDate: p[4] || '', missing: parseInt(p[5] || '0', 10),
+            nowEp: parseInt(p[6] || '0', 10), sources: [], combined: []
+          };
+          map.set(p[1], obj);
+          order.push(obj);
+        } else if (p[0] === 'SRC' && map.has(p[1])) {
+          map.get(p[1]).sources.push({
+            fname: p[2], size: p[3], role: p[4], res: p[5],
+            exists: p[6] === '1', mp4Out: p[7], mp4Sz: p[8], webmOut: p[9], webmSz: p[10]
+          });
+        } else if (p[0] === 'CMB' && map.has(p[1])) {
+          map.get(p[1]).combined.push({ fname: p[2], layout: p[3], fmt: p[4], size: p[5] });
+        }
+      }
+      sessionsCache = order;
+      renderSessions();
+      } finally {
+        filesInFlight = false;
+      }
+    }
+
+    function renderSessions() {
+      const listEl = document.getElementById('filesList');
+      if (!sessionsCache.length) {
+        listEl.innerHTML = '<div class="card" style="color:var(--muted)">No StreamCapture sessions yet.</div>';
+        return;
+      }
+      const dateMode = localStorage.getItem('sg_date_mode') || 'relative';
+      const seenMap = getSeenMap();
+      let html = '';
+
+      for (const s of sessionsCache) {
+        const isBroken = s.missing > 0;
+        const isSeen = !!seenMap[s.dname];
+        const bubbleCls = isBroken ? 'bubble broken' : (isSeen ? 'bubble seen' : 'bubble unseen');
+        const timeStr = dateMode === 'static' ? s.staticDate : fmtRelative(s.sessEp, s.nowEp);
+        const intactCount = s.sources.filter(x => x.exists).length;
+        const canCombine = !isBroken && intactCount >= 2;
+        const safeSess = s.dname.replace(/'/g, "\\'");
+
+        let rowsHtml = '';
+        for (const f of s.sources) {
+          const rm = roleMeta(f.role, f.res, f.fname);
+          const safeFn = f.fname.replace(/'/g, "\\'");
+          const metaText = f.exists
+            ? `${f.res ? f.res + ' · ' : ''}${f.size}`
+            : 'Source Deleted';
+          const metaCls = f.exists ? 'feed-meta' : 'feed-meta missing';
+
+          const mp4Key = jobKeyOf(s.dname, f.fname, 'mp4');
+          const mp4Job = activeJobs.get(mp4Key);
+          const webmKey = jobKeyOf(s.dname, f.fname, 'webm');
+          const webmJob = activeJobs.get(webmKey);
+
+          const recFmt = recommendedFmt(f.fname);
+          const mp4RecCls = (recFmt === 'mp4' && f.exists) ? ' btn-rec-gold' : '';
+          const webmRecCls = (recFmt === 'webm' && f.exists) ? ' btn-rec-gold' : '';
+          const mp4Title = (recFmt === 'mp4') ? ' title="Recommended (zero re-encode)"' : '';
+          const webmTitle = (recFmt === 'webm') ? ' title="Recommended (zero re-encode)"' : '';
+          const mp4Btn = f.mp4Out
+            ? `<button class="btn-pill done" disabled>&#9989; MP4 (${f.mp4Sz})</button>`
+            : (mp4Job
+                ? `<button class="btn-pill encoding" data-job="${mp4Key}" style="--pct:${mp4Job.pct < 0 ? 0 : mp4Job.pct}%" disabled>${mp4Job.pct < 0 ? 'MP4...' : 'MP4 ' + mp4Job.pct + '%'}</button>`
+                : `<button class="btn-pill${mp4RecCls}"${mp4Title} data-job="${mp4Key}" ${f.exists ? '' : 'disabled'} onclick="remuxTo(this, '${safeSess}', '${safeFn}', 'mp4')">To MP4</button>`);
+          const webmBtn = f.webmOut
+            ? `<button class="btn-pill done" disabled>&#9989; WebM (${f.webmSz})</button>`
+            : (webmJob
+                ? `<button class="btn-pill encoding" data-job="${webmKey}" style="--pct:${webmJob.pct < 0 ? 0 : webmJob.pct}%" disabled>${webmJob.pct < 0 ? 'WebM...' : 'WebM ' + webmJob.pct + '%'}</button>`
+                : `<button class="btn-pill${webmRecCls}"${webmTitle} data-job="${webmKey}" ${f.exists ? '' : 'disabled'} onclick="remuxTo(this, '${safeSess}', '${safeFn}', 'webm')">To WebM</button>`);
+          const delBtn = f.exists
+            ? `<button class="btn-pill del" onclick="delFile(this, '${safeSess}', '${safeFn}')">Delete</button>`
+            : '';
+
+          rowsHtml += `
+            <div class="feed-row">
+              <div class="feed-top">
+                <span class="role-tag ${rm.cls}" onclick="event.stopPropagation();cycleRole('${safeSess}', '${safeFn}', '${f.role}')">${rm.label}</span>
+                <span class="${metaCls}">${metaText}</span>
+              </div>
+              <div class="feed-actions">${isAudioFile(f.fname) ? "" : (mp4Btn + webmBtn)}${delBtn}</div>
+            </div>`;
+        }
+
+        for (const c of s.combined) {
+          const lLabel = c.layout === 'vstack' ? 'Top & Bottom' : 'Side by Side';
+          rowsHtml += `
+            <div class="feed-row">
+              <div class="feed-top" style="margin-bottom:0;">
+                <span class="role-tag role-combined">&#9989; Combined (${lLabel})</span>
+                <span class="feed-meta">${c.fmt.toUpperCase()} · ${c.size}</span>
+              </div>
+            </div>`;
+        }
+
+        html += `
+          <div class="${bubbleCls}" data-sess="${s.dname.replace(/"/g, '&quot;')}" onclick="markSeen('${safeSess}')">
+            <div class="bubble-head">
+              <div>
+                <div class="bubble-title">${s.app} - ${timeStr}</div>
+                <div class="bubble-sub">${isBroken ? 'Missing source file(s)' : (isSeen ? `${s.sources.length} stream(s)` : 'New capture')}</div>
+              </div>
+              <button class="btn-pill" style="color:var(--accent);border-color:rgba(79,140,255,0.4);" ${canCombine ? '' : 'disabled'} onclick="event.stopPropagation();openCombine('${safeSess}')">Dual Feed</button>
+            </div>
+            ${rowsHtml}
+          </div>`;
+      }
+      listEl.innerHTML = html;
+    }
+
+    let logsInFlight = false;
+    async function refreshLogs(btn) {
+      if (logsInFlight) return;
+      logsInFlight = true;
+      try {
+        const el = document.getElementById('fullLog');
+        if (el && !btn) {
+          el.textContent = 'Loading logs...';
+          await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+        }
+        await withBusy(btn, 'Loading...', async () => {
+          const lg = await execRoot(`sh ${SH} logs`, 15000);
+          if (el) {
+            el.textContent = lg.stdout || lg.stderr || 'No log output.';
+            el.scrollTop = el.scrollHeight;
+          }
+        });
+      } finally {
+        logsInFlight = false;
+      }
+    }
+    function copyLogs() {
+      const text = document.getElementById('fullLog').textContent;
+      if (navigator.clipboard) navigator.clipboard.writeText(text);
+      showToast('Copied log to clipboard');
+    }
+    async function clearLogs(btn) {
+      await withBusy(btn, 'Clearing...', async () => {
+        await execRoot(`sh ${SH} clearlog`);
+        document.getElementById('fullLog').textContent = 'Log cleared.';
+        showToast('Log cleared');
+      });
+    }
+
+    (async function boot() {
+      try {
+        const savedTab = localStorage.getItem('sg_active_tab');
+        if (savedTab === 'capture' || savedTab === 'files' || savedTab === 'logs') {
+          const tabIdx = savedTab === 'files' ? 1 : (savedTab === 'logs' ? 2 : 0);
+          const tabEl = document.querySelectorAll('.tab')[tabIdx];
+          if (tabEl) switchTab(savedTab, tabEl);
+        }
+      } catch (e) {}
+      await refreshStatus();
+      await pollJobs();
+      detectApps(null, { auto: true });
+    })();
+    setInterval(() => {
+      if (isCapturing) {
+        localElapsed++;
+        document.getElementById('statTimer').textContent = fmtTime(localElapsed);
+      }
+    }, 1000);
+    setInterval(() => {
+      if (document.hidden) return;
+      if (filesInFlight || logsInFlight || jobPollInFlight) return;
+      if (activeTab === 'capture') refreshStatus();
+      else if (activeTab === 'logs' && isCapturing) refreshLogs();
+    }, 4500);
+    document.addEventListener('visibilitychange', () => {
+      document.body.classList.toggle('is-hidden', document.hidden);
+      if (!document.hidden) {
+        refreshStatus();
+        pollJobs();
+      }
+    });
+    window.addEventListener('pageshow', () => {
+      refreshStatus();
+      pollJobs();
+    });
+  </script>
+</body>
+</html>
