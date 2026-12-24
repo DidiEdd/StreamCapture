@@ -1298,6 +1298,12 @@ if (MODE === 'mediacodec') {
         let wzLogs = 0;
         let opusDecLogs = 0;
         let opusEncLogs = 0;
+        let waPartnerOpus = null;
+        let waPartnerOpusPkts = 0;
+        let waPrimaryDecPtr = null;
+        let waMicOpus = null;
+        let waMicOpusPkts = 0;
+        let waPrimaryEncPtr = null;
         const probeAttached = new Set();
         _disposers.push(() => {
             try {
@@ -1308,6 +1314,8 @@ if (MODE === 'mediacodec') {
                     ivfFile = null;
                 }
             } catch (e) {}
+            try { if (waPartnerOpus) { safeIvfTiming('LAST', 'audio_l_partner.ogg', Date.now()); waPartnerOpus.close(); waPartnerOpus = null; } } catch (e) {}
+            try { if (waMicOpus) { safeIvfTiming('LAST', 'audio_r_mic.ogg', Date.now()); waMicOpus.close(); waMicOpus = null; } } catch (e) {}
         });
 
         function hexPreview(p, len) {
@@ -1431,7 +1439,7 @@ if (MODE === 'mediacodec') {
                                     ivfFile.write(writeIvfFrameBytes(this.sz, ptsUs));
                                     ivfFile.write(this.pkt);
                                     ivfFrames++;
-                                    if (ivfFrames % 15 === 0) ivfFile.flush();
+                                    if (ivfFrames % 10 === 0) ivfFile.flush();
                                     if (ivfFrames === 1 || ivfFrames % 30 === 0) {
                                         safeIvfTiming('LAST', ivfName, Date.now());
                                         console.log(`[+] WA AV1 ${ivfName}: ${ivfFrames} frames`);
@@ -1445,7 +1453,102 @@ if (MODE === 'mediacodec') {
                 }
             }
 
-            // Header probes for outgoing video (wzav1) and audio (libopus_mlow)
+            // Dual-track Opus/MLow audio capture (always active for WhatsApp calls)
+            const op = Process.findModuleByName('libopus_mlow.so');
+            if (op && !probeAttached.has('opus_dec')) {
+                const pDec = op.findExportByName('opus_decode');
+                if (pDec) {
+                    probeAttached.add('opus_dec');
+                    console.log(`[+] Hooking libopus_mlow.so!opus_decode (WA partner audio -> Left .ogg)`);
+                    Interceptor.attach(pDec, {
+                        onEnter(args) {
+                            try {
+                                if (DIAG_MODE) diagCount('wa_opus_dec');
+                                const decKey = args[0].toString();
+                                const dataPtr = args[1];
+                                const len = args[2].toInt32();
+                                if (!dataPtr || dataPtr.isNull() || len <= 0 || len > 4000) return;
+                                if (DIAG_MODE && opusDecLogs < 3) {
+                                    opusDecLogs++;
+                                    console.log(`[+] WA opus_dec #${opusDecLogs} len=${len} frame_size=${args[4].toInt32()} fec=${args[5].toInt32()} hdr=${hexPreview(dataPtr, 16)}`);
+                                }
+                                if (!waPrimaryDecPtr) {
+                                    waPrimaryDecPtr = decKey;
+                                } else if (waPrimaryDecPtr !== decKey) {
+                                    return;
+                                }
+                                const ab = dataPtr.readByteArray(len);
+                                if (!ab) return;
+                                if (!waPartnerOpus) {
+                                    try { File.mkdir(OUT_DIR); } catch (e) {}
+                                    const p = `${OUT_DIR}/audio_l_partner.ogg`;
+                                    waPartnerOpus = createOggOpusWriter(p, 1);
+                                    safeIvfTiming('START', 'audio_l_partner.ogg', Date.now());
+                                    console.log(`[+] Opened WA partner Opus (L) -> ${p}`);
+                                }
+                                waPartnerOpus.writePacket(new Uint8Array(ab));
+                                waPartnerOpusPkts++;
+                                if (waPartnerOpusPkts === 1 || waPartnerOpusPkts % 250 === 0) {
+                                    safeIvfTiming('LAST', 'audio_l_partner.ogg', Date.now());
+                                    console.log(`[+] WA partner Opus pkts: ${waPartnerOpusPkts} (last=${len}B)`);
+                                }
+                            } catch (e) {
+                                if (waPartnerOpusPkts <= 3) console.log(`[!] WA opus_decode err: ${e}`);
+                            }
+                        }
+                    });
+                }
+            }
+            if (op && !probeAttached.has('opus_enc')) {
+                const pEnc = op.findExportByName('opus_encode');
+                if (pEnc) {
+                    probeAttached.add('opus_enc');
+                    console.log(`[+] Hooking libopus_mlow.so!opus_encode (WA mic audio -> Right .ogg)`);
+                    Interceptor.attach(pEnc, {
+                        onEnter(args) {
+                            if (DIAG_MODE) diagCount('wa_opus_enc');
+                            this.encKey = args[0].toString();
+                            this.fs = args[2].toInt32();
+                            this.outPtr = args[3];
+                            this.maxB = args[4].toInt32();
+                        },
+                        onLeave(retval) {
+                            try {
+                                const n = retval.toInt32();
+                                if (!this.outPtr || this.outPtr.isNull() || n <= 0 || n > this.maxB || n > 4000) return;
+                                if (DIAG_MODE && n > 2 && opusEncLogs < 3) {
+                                    opusEncLogs++;
+                                    console.log(`[+] WA opus_enc #${opusEncLogs} frame_size=${this.fs} maxB=${this.maxB} outLen=${n} hdr=${hexPreview(this.outPtr, 16)}`);
+                                }
+                                if (!waPrimaryEncPtr) {
+                                    waPrimaryEncPtr = this.encKey;
+                                } else if (waPrimaryEncPtr !== this.encKey) {
+                                    return;
+                                }
+                                const ab = this.outPtr.readByteArray(n);
+                                if (!ab) return;
+                                if (!waMicOpus) {
+                                    try { File.mkdir(OUT_DIR); } catch (e) {}
+                                    const p = `${OUT_DIR}/audio_r_mic.ogg`;
+                                    waMicOpus = createOggOpusWriter(p, 1);
+                                    safeIvfTiming('START', 'audio_r_mic.ogg', Date.now());
+                                    console.log(`[+] Opened WA mic Opus (R) -> ${p}`);
+                                }
+                                waMicOpus.writePacket(new Uint8Array(ab));
+                                waMicOpusPkts++;
+                                if (waMicOpusPkts === 1 || waMicOpusPkts % 250 === 0) {
+                                    safeIvfTiming('LAST', 'audio_r_mic.ogg', Date.now());
+                                    console.log(`[+] WA mic Opus pkts: ${waMicOpusPkts} (last=${n}B)`);
+                                }
+                            } catch (e) {
+                                if (waMicOpusPkts <= 3) console.log(`[!] WA opus_encode err: ${e}`);
+                            }
+                        }
+                    });
+                }
+            }
+
+            // Outgoing video (wzav1) output pointer probe (DIAG_MODE only)
             if (DIAG_MODE) {
                 const wz = Process.findModuleByName('libwzav1.so');
                 if (wz && !probeAttached.has('wz_enc')) {
@@ -1462,51 +1565,22 @@ if (MODE === 'mediacodec') {
                                     this.idx = wzLogs;
                                     this.a1 = args[1];
                                     this.a2 = args[2];
-                                    console.log(`[+] WA wz_enc #${this.idx} IN a0=${args[0]} a1=${args[1]} a2=${args[2]} a3=${args[3]} a1hex=${hexPreview(args[1], 24)} a2hex=${hexPreview(args[2], 24)}`);
                                 }
                             },
                             onLeave(retval) {
                                 if (this.log) {
-                                    console.log(`[+] WA wz_enc #${this.idx} OUT ret=${retval} a1hex=${hexPreview(this.a1, 24)} a2hex=${hexPreview(this.a2, 24)}`);
-                                }
-                            }
-                        });
-                    }
-                }
-                const op = Process.findModuleByName('libopus_mlow.so');
-                if (op && !probeAttached.has('opus_dec')) {
-                    const pDec = op.findExportByName('opus_decode');
-                    if (pDec) {
-                        probeAttached.add('opus_dec');
-                        Interceptor.attach(pDec, {
-                            onEnter(args) {
-                                diagCount('wa_opus_dec');
-                                const len = args[2].toInt32();
-                                if (len > 0 && opusDecLogs < 3) {
-                                    opusDecLogs++;
-                                    const fs = args[4].toInt32();
-                                    console.log(`[+] WA opus_dec #${opusDecLogs} len=${len} frame_size=${fs} fec=${args[5].toInt32()} hdr=${hexPreview(args[1], 16)}`);
-                                }
-                            }
-                        });
-                    }
-                }
-                if (op && !probeAttached.has('opus_enc')) {
-                    const pEnc = op.findExportByName('opus_encode');
-                    if (pEnc) {
-                        probeAttached.add('opus_enc');
-                        Interceptor.attach(pEnc, {
-                            onEnter(args) {
-                                diagCount('wa_opus_enc');
-                                this.fs = args[2].toInt32();
-                                this.outPtr = args[3];
-                                this.maxB = args[4].toInt32();
-                            },
-                            onLeave(retval) {
-                                const n = retval.toInt32();
-                                if (n > 2 && opusEncLogs < 3) {
-                                    opusEncLogs++;
-                                    console.log(`[+] WA opus_enc #${opusEncLogs} frame_size=${this.fs} maxB=${this.maxB} outLen=${n} hdr=${hexPreview(this.outPtr, 16)}`);
+                                    let a1p = '';
+                                    let a1d = '';
+                                    try {
+                                        if (this.a1 && !this.a1.isNull()) {
+                                            const p0 = this.a1.readPointer();
+                                            a1p = String(p0);
+                                            if (p0 && !p0.isNull() && p0.compare(ptr('0x10000')) > 0) {
+                                                a1d = hexPreview(p0, 32);
+                                            }
+                                        }
+                                    } catch (e) {}
+                                    console.log(`[+] WA wz_enc #${this.idx} OUT ret=${retval} a1=${a1p} a1deref=${a1d} a2hex=${hexPreview(this.a2, 16)}`);
                                 }
                             }
                         });
@@ -1517,7 +1591,10 @@ if (MODE === 'mediacodec') {
 
         tryAttach();
         const iv = setInterval(() => {
-            if (attached && (!DIAG_MODE || probeAttached.size >= 3)) { clearInterval(iv); return; }
+            if (attached && probeAttached.has('opus_dec') && probeAttached.has('opus_enc') && (!DIAG_MODE || probeAttached.has('wz_enc'))) {
+                clearInterval(iv);
+                return;
+            }
             tryAttach();
         }, 3000);
     })();

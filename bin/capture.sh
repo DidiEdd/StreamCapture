@@ -220,7 +220,7 @@ auto_log() {
 }
 
 get_version() {
-  awk -F= '/^version=/{print $2; exit}' "$MODDIR/module.prop" 2>/dev/null || echo "v1.9.47"
+  awk -F= '/^version=/{print $2; exit}' "$MODDIR/module.prop" 2>/dev/null || echo "v1.9.48"
 }
 
 app_label() {
@@ -746,6 +746,44 @@ calc_pts_fps() {
   [ -n "$FPS_V" ] && echo "$FPS_V" || echo "25"
 }
 
+# Trim any incomplete/truncated trailing frame from an IVF file (from crashed/killed captures).
+trim_truncated_ivf() {
+  _IVF="$1"
+  [ -s "$_IVF" ] || return 0
+  PY3=$(find_python3)
+  [ -z "$PY3" ] && return 0
+  "$PY3" - "$_IVF" << 'PYEOF'
+import os, struct, sys
+path = sys.argv[1]
+try:
+    st_sz = os.path.getsize(path)
+    if st_sz < 44:
+        sys.exit(0)
+    with open(path, 'rb+') as f:
+        hdr = f.read(32)
+        if hdr[:4] != b'DKIF':
+            sys.exit(0)
+        off = 32
+        good_end = 32
+        while off + 12 <= st_sz:
+            f.seek(off)
+            fh = f.read(12)
+            if len(fh) < 12:
+                break
+            fsz = struct.unpack('<I', fh[:4])[0]
+            if fsz > 16 * 1024 * 1024 or off + 12 + fsz > st_sz:
+                break
+            off += 12 + fsz
+            good_end = off
+        if good_end > 32 and good_end < st_sz:
+            drop = st_sz - good_end
+            f.truncate(good_end)
+            print(f"TRIMMED|{drop}|{good_end}")
+except Exception:
+    pass
+PYEOF
+}
+
 remux_raw_to_mkv() {
   S_DIR="$1"
   [ -n "$S_DIR" ] && [ -d "$S_DIR" ] || return 0
@@ -761,6 +799,12 @@ remux_raw_to_mkv() {
       *.h264|*.h265)
         RFPS=$(calc_pts_fps "$RAW")
         IN_ARGS="-r ${RFPS:-25} -fflags +genpts"
+        ;;
+      *.ivf)
+        T_IVF=$(trim_truncated_ivf "$RAW" 2>/dev/null)
+        if [ -n "$T_IVF" ]; then
+          log_msg "Trimmed truncated trailing IVF bytes on $(basename "$RAW"): $T_IVF"
+        fi
         ;;
     esac
     FAIL_MARK="$S_DIR/.sg_rmfail_${RAW##*/}"
@@ -1622,7 +1666,18 @@ case "$1" in
     log_msg "Matched PIDs: $(echo $PIDS | tr '\n' ' ')"
 
     rescue_orphaned_dump "$PKG"
-    rm -rf "/data/user/0/$PKG/files/sg_dump" "/data_mirror/data_ce/null/0/$PKG/files/sg_dump" "/data/user/0/$PKG/cache/sg_dump" 2>/dev/null
+    LEFTOVER=0
+    for _LD in "/data/user/0/$PKG/files/sg_dump" "/data_mirror/data_ce/null/0/$PKG/files/sg_dump" "/data/user/0/$PKG/cache/sg_dump"; do
+      [ -d "$_LD" ] || continue
+      for _LF in "$_LD"/*.h264 "$_LD"/*.h265 "$_LD"/*.ivf "$_LD"/*.ogg "$_LD"/*.raw; do
+        [ -s "$_LF" ] && LEFTOVER=1 && break
+      done
+    done
+    if [ "$LEFTOVER" -eq 0 ]; then
+      rm -rf "/data/user/0/$PKG/files/sg_dump" "/data_mirror/data_ce/null/0/$PKG/files/sg_dump" "/data/user/0/$PKG/cache/sg_dump" 2>/dev/null
+    else
+      log_msg "WARN: Kept existing sg_dump (unrescued media files remain); aborting wipe"
+    fi
     CACHE_BASE="/data/user/0/$PKG/files"
     [ -d "$CACHE_BASE" ] || mkdir -p "$CACHE_BASE"
     CACHE_DUMP="$CACHE_BASE/sg_dump"
@@ -2120,7 +2175,7 @@ case "$1" in
     ;;
   list)
     remux_missing_mkv_all >/dev/null 2>&1 &
-    [ -f "$PID_FILE" ] && rescue_orphaned_dump
+    frida_running || rescue_orphaned_dump
     NOW_EP=$(date '+%s')
     for d in $(ls -d "$OUT_DIR"/*/ 2>/dev/null | sort -r); do
       d=${d%/}; DNAME=${d##*/}
