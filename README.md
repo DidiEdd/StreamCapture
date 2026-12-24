@@ -1,34 +1,16 @@
-&lt;div align=&quot;center&quot;&gt;
 
-&lt;img src=&quot;./docs/banner.jpg&quot; alt=&quot;StreamCapture Banner&quot; width=&quot;100%&quot; /&gt;
 
-&lt;h1&gt;StreamCapture&lt;/h1&gt;
+# StreamCapture
 
-&lt;p&gt;
-  &lt;strong&gt;Lossless, crash-safe direct video &amp;amp; audio stream capture for Android video calls and live broadcasts.&lt;/strong&gt;
-&lt;/p&gt;
+**Lossless, crash-safe direct video & audio stream capture for Android video calls and live broadcasts.**
 
-&lt;p&gt;
-  &lt;a href=&quot;https://github.com/&quot;&gt;
-    &lt;img src=&quot;https://img.shields.io/badge/Version-v1.9.48-10b981?style=for-the-badge&quot; alt=&quot;Version v1.9.48&quot; /&gt;
-  &lt;/a&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/Platform-Android%20%7C%20APatch-0ea5e9?style=for-the-badge&amp;logo=android&amp;logoColor=white&quot; alt=&quot;Android APatch&quot; /&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/Frida-17.24.2-f59e0b?style=for-the-badge&quot; alt=&quot;Frida 17.24.2&quot; /&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/FFmpeg-Termux-22c55e?style=for-the-badge&amp;logo=ffmpeg&amp;logoColor=white&quot; alt=&quot;Termux FFmpeg&quot; /&gt;
-  &lt;img src=&quot;https://img.shields.io/badge/Tests-68%2F68%20Passing-10b981?style=for-the-badge&quot; alt=&quot;Tests 68/68 Passing&quot; /&gt;
-&lt;/p&gt;
+[Version v1.9.48](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2F)
 
-&lt;p&gt;
-  &lt;a href=&quot;#-features&quot;&gt;Features&lt;/a&gt; •
-  &lt;a href=&quot;#-how-it-works&quot;&gt;How It Works&lt;/a&gt; •
-  &lt;a href=&quot;#-supported-apps&quot;&gt;Supported Apps&lt;/a&gt; •
-  &lt;a href=&quot;#-installation&quot;&gt;Installation&lt;/a&gt; •
-  &lt;a href=&quot;#-usage&quot;&gt;Usage&lt;/a&gt; •
-  &lt;a href=&quot;#-project-structure&quot;&gt;Structure&lt;/a&gt; •
-  &lt;a href=&quot;#-testing&quot;&gt;Testing&lt;/a&gt;
-&lt;/p&gt;
 
-&lt;/div&gt;
+
+
+
+[Features](#-features) • [How It Works](#-how-it-works) • [Supported Apps](#-supported-apps) • [Installation](#-installation) • [Usage](#-usage) • [Structure](#-project-structure) • [Testing](#-testing)
 
 ---
 
@@ -58,12 +40,10 @@ No status bars, no floating buttons, no cropping, no double-compression — just
 
 ## 🧠 How It Works
 
-&lt;div align=&quot;center&quot;&gt;
-  &lt;img src=&quot;./docs/architecture.jpg&quot; alt=&quot;StreamCapture Architecture Diagram&quot; width=&quot;100%&quot; /&gt;
-&lt;/div&gt;
+
 
 1. **Process & Module Discovery:** `capture.sh` matches the target app's active PIDs, filters against `/proc/<pid>/maps` for the selected mode's required libraries, and injects `bin/hook.js` using `frida-inject`.
-2. **Crash-Safe Live Capture:** Native hooks write raw compressed frames directly to `/data/user/0/<pkg>/files/sg_dump/` with periodic flushes and wall-clock `START\|` / `LAST\|` markers in `sg_timing.log`.
+2. **Crash-Safe Live Capture:** Native hooks write raw compressed frames directly to `/data/user/0/<pkg>/files/sg_dump/` with periodic flushes and wall-clock `START|` / `LAST|` markers in `sg_timing.log`.
 3. **Resilient Finalization:** On stop (or recovery on next reload), `capture.sh` moves all files to `/sdcard/StreamCapture/<App>_<YYYY-MM-DD_HH-MM-SS>/`, trims any incomplete trailing IVF frame, pairs L/R audio tracks, and auto-remuxes raw video streams to `.mkv` using `-c:v copy`.
 4. **One-Tap Export in WebUI:** Convert any session track directly to `.mp4` or `.webm` with honest progress/indeterminate status indicators (`MP4...` / `WebM...`).
 
@@ -188,6 +168,4 @@ Latest verified result: **`PASS=68 FAIL=0 SKIP=0`** (~3.2s total).
 
 ---
 
-&lt;div align=&quot;center&quot;&gt;
-  &lt;sub&gt;Built for personal, local-only archival on devices you own and control. Always respect privacy and applicable recording laws in your jurisdiction.&lt;/sub&gt;
-&lt;/div&gt;
+*Built for personal, local-only archival on devices you own and control. Always respect privacy and applicable recording laws in your jurisdiction.*
