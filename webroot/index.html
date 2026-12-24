@@ -279,7 +279,7 @@
   <header class="app-bar">
     <div class="title-wrap">
       <h1 class="app-title">StreamCapture</h1>
-      <span id="verBadge" class="ver">v1.9.47</span>
+      <span id="verBadge" class="ver">v1.9.48</span>
     </div>
     <div class="chips">
       <span id="ffmpegBadge" class="chip">FF: ?</span>
@@ -330,7 +330,7 @@
         </select>
 
         <label class="feed-toggle-row" for="feedPrefToggle">
-          <span id="feedPrefText" class="feed-toggle-lbl direct">Use Direct Camera Feed (EGL)</span>
+          <span id="feedPrefText" class="feed-toggle-lbl direct">Direct Feed</span>
           <span class="switch">
             <input id="feedPrefToggle" type="checkbox" checked onchange="onFeedPrefChange()" />
             <span class="slider"></span>
@@ -684,6 +684,7 @@
           pkg.style.display = 'none';
         }
         document.getElementById('mode').value = m || 'webrtc_pkt';
+        updateFeedPrefLabel();
       } catch (e) {}
     }
     window.addEventListener('DOMContentLoaded', loadUiSettings);
@@ -759,11 +760,7 @@
       const mode = (document.getElementById('mode') || {}).value || 'webrtc_pkt';
       const lbl = document.getElementById('feedPrefText');
       if (lbl) {
-        if (mode === 'webrtc_pkt') {
-          lbl.textContent = direct ? 'Use Direct Mic PCM (Raw)' : 'Use Outbound Opus Packets';
-        } else {
-          lbl.textContent = direct ? 'Use Direct Camera Feed (EGL)' : 'Use Processed Feed (EGL)';
-        }
+        lbl.textContent = direct ? 'Direct Feed' : 'Compressed Video';
         lbl.className = 'feed-toggle-lbl ' + (direct ? 'direct' : 'processed');
       }
     }
