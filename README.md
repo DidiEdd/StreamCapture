@@ -3,13 +3,18 @@ Project StreamCapture
 Easily capture direct video streams on your Android device with an intuitive web UI.
 
 Description:
-Project StreamCapture provides a user-friendly Apache web interface for capturing direct video streams from your Android device. It's ideal for recording video calls, separating user and partner feeds in their original format. Supported applications include Messenger, WhatsApp, and TikTok Live. Please note: ffmpeg must be installed via Termux for this application to function.
+StreamCapture is a root module that provides a user-friendly webUI interface for capturing direct video streams from your Android device. It's ideal for recording video calls, separating user and partner feeds in their original format. Supported applications include Messenger, WhatsApp, and TikTok Live. Please note: ffmpeg must be installed via Termux for this application to function.
 
 Features:
 *   Web UI for easy stream capture.
 *   Captures user and partner video feeds separately.
 *   Preserves original video stream format and size.
 *   Supports popular applications like Messenger, WhatsApp, and TikTok Live.
+
+Benefits:
+*   Maintain access to the original frames of your video streams
+*   Avoid additional compression artifacts
+*   Avoid inflated video sizes from screen recording
 
 Installation:
 ```bash
@@ -28,7 +33,7 @@ Quick start / Usage:
 
 
 Configuration:
-Ummm ask AI to explain this module to you I don't have time to write this all out from mobile
+Ummm honestly just ask AI to explain this module to you I don't have time to write this all out from mobile
 
 
 License:
